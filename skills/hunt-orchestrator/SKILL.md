@@ -19,9 +19,6 @@ Before anything else, confirm:
   `scope.in_scope_host`. If not confirmed in-scope, **pick another target**.
 - **Worst case**: state in one sentence the worst thing an attacker could do
   here. If you cannot, you do not understand the target yet — go learn it.
-- **Prime from memory**: load prior generalized tradecraft for the detected
-  stack via the `lessons-learned` skill (`knowledge.relevant`). Fold those
-  leads into the plan; verify them, never treat them as confirmed.
 
 ## STEP 1 — The only question that matters
 
@@ -97,12 +94,10 @@ See `references/good-output.md` for the bar. A phase is done only when:
 - Each finding has a reproducible request and observed evidence.
 - Maintain a live `checklist.md` in the engagement dir: one line per class with `[x]`/`[~]`/`[ ]` and its result (CONFIRMED N / killed / in progress / pending), updated as you run each skill, so the operator can see which skill ran on the target and why.
 
-## STEP 6 — Review handoff & distill
+## STEP 6 — Review handoff
 
 Hand validated findings to the `review` skill for an independent pass before
-they leave the engagement. Then run the `lessons-learned` skill to distill any
-NEW generalized heuristics into the knowledge base — target-free only; the
-sanitizer refuses anything that identifies this target.
+they leave the engagement.
 
 ## Guardrails
 

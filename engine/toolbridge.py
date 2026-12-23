@@ -17,20 +17,11 @@ from collections import Counter
 
 
 def _ua():
-    """UA with the per-engagement program tag (BH_UA_TAG) appended (idempotent)."""
+    """UA with the mandatory program tag appended (idempotent)."""
     ua = os.environ.get("BH_UA") or "bughunter-lite/0.2 (+authorized-testing)"
-    tag = os.environ.get("BH_UA_TAG", "")
-    if tag and tag.strip() not in ua:
-        ua = ua + tag
+    if "YWH- tester" not in ua:
+        ua = ua + " YWH- tester "
     return ua
-
-
-def _rate_min():
-    """Per-minute request cap from BH_RATE_MIN (0/unset = no explicit cap)."""
-    try:
-        return int(os.environ.get("BH_RATE_MIN", "0") or "0")
-    except ValueError:
-        return 0
 
 
 def have(tool):
@@ -63,12 +54,10 @@ def ffuf(url, wordlist, scope=None, extra=None, timeout=300, filter_mode="auto")
 
     fd, tmp = tempfile.mkstemp(suffix=".json", prefix="ffuf_")
     os.close(fd)
-    # Compliance: cap requests/sec derived from BH_RATE_MIN (default 1 rps);
-    # low thread count. A program's profile sets BH_RATE_MIN.
-    rps = max(1, _rate_min() // 60) if _rate_min() > 0 else 1
+    # Compliance: -rate 1 req/s (~60/min, under the 100/min cap); low threads.
     cmd = ["ffuf", "-u", url, "-w", wordlist,
            "-mc", "200,201,204,301,302,307,401,403,405,500",
-           "-ac", "-t", "2", "-rate", str(rps), "-o", tmp, "-of", "json", "-s"]
+           "-ac", "-t", "2", "-rate", "1", "-o", tmp, "-of", "json", "-s"]
     proxy = os.environ.get("BH_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")
     if proxy:
         cmd += ["-x", proxy]
@@ -115,10 +104,8 @@ def nuclei(url, scope=None, templates=None,
     if not have("nuclei"):
         return {"tool": "nuclei", "error": "nuclei not installed", "results": []}
 
-    # Compliance: -rlm caps requests/MINUTE from BH_RATE_MIN (default 150).
-    rlm = _rate_min() if _rate_min() > 0 else 150
-    cmd = ["nuclei", "-u", url, "-jsonl", "-silent", "-severity", severity,
-           "-rlm", str(rlm), "-c", "5"]
+    # Compliance: -rlm caps requests per MINUTE (under the 100/min cap).
+    cmd = ["nuclei", "-u", url, "-jsonl", "-silent", "-severity", severity, "-rlm", "80", "-c", "5"]
     proxy = os.environ.get("BH_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")
     if proxy:
         cmd += ["-proxy", proxy]

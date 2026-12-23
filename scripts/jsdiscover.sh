@@ -8,15 +8,7 @@
 set -euo pipefail
 
 UA="${BH_UA:-bughunter-lite/0.2 (+authorized-testing)}"
-# Per-engagement program UA tag (BH_UA_TAG); appended once if set, else none.
-_uatag="${BH_UA_TAG:-}"
-if [ -n "$_uatag" ]; then
-  _needle="$(printf '%s' "$_uatag" | awk '{$1=$1};1')"
-  printf '%s' "$UA" | grep -qF -- "$_needle" || UA="$UA$_uatag"
-fi
-# Per-minute request cap for target-touching tools (BH_RATE_MIN; default 120).
-RLM="${BH_RATE_MIN:-0}"; case "$RLM" in ''|*[!0-9]*) RLM=0 ;; esac
-[ "$RLM" -gt 0 ] || RLM=120
+case "$UA" in *"YWH- tester"*) ;; *) UA="$UA YWH- tester " ;; esac
 
 if [ "$#" -ne 3 ]; then
   echo "usage: $0 <jsfiles.txt> <live.txt> <outdir>" >&2
@@ -73,7 +65,7 @@ else
   echo "[skip] getJS not found"
 fi
 if have katana; then
-  katana -list "$LIVE" -headless -jc -rlm "$RLM" -silent ${BH_PROXY:+-proxy "$BH_PROXY"} 2>/dev/null | grep -iE '\.js(\?|$)' | append_to "$JSFILES" || true
+  katana -list "$LIVE" -headless -jc -rlm 80 -silent ${BH_PROXY:+-proxy "$BH_PROXY"} 2>/dev/null | grep -iE '\.js(\?|$)' | append_to "$JSFILES" || true
 else
   echo "[skip] katana not found"
 fi
@@ -102,7 +94,7 @@ if have curl; then
     curl -s -k -A "$UA" -m 20 ${BH_PROXY:+-x "$BH_PROXY"} "$url" -o "$tmp" || true
     if [ ! -s "$tmp" ] || grep -qiE 'captcha|just a moment|cf-browser-verification' "$tmp"; then
       if have katana; then
-        katana -u "$url" -headless -rlm "$RLM" -silent ${BH_PROXY:+-proxy "$BH_PROXY"} 2>/dev/null > "$tmp" || echo "$url" >> "$OUT/blocked.txt"
+        katana -u "$url" -headless -rlm 80 -silent ${BH_PROXY:+-proxy "$BH_PROXY"} 2>/dev/null > "$tmp" || echo "$url" >> "$OUT/blocked.txt"
       else
         echo "$url" >> "$OUT/blocked.txt"
       fi

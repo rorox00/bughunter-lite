@@ -206,15 +206,12 @@ class ScopedSession:
             if session.get("cookies"):
                 hdrs["Cookie"] = session["cookies"]
 
-        # Mandatory program UA tag (per-engagement compliance): BH_UA_TAG is
-        # force-appended to every request's User-Agent, last, after any session
-        # headers, so a per-session UA cannot strip it. Idempotent; empty = none.
-        # A program that requires a tester token (e.g. " YWH- tester ") sets it
-        # in its profile; other programs leave it unset.
+        # MANDATORY program tag: every request's User-Agent MUST contain
+        # "YWH- tester" or the WAF blocks us. Enforced here, last, after any
+        # session-supplied headers. Idempotent: appended only if missing.
         _ua = hdrs.get("User-Agent") or (os.environ.get("BH_UA") or UA)
-        _tag = os.environ.get("BH_UA_TAG", "")
-        if _tag and _tag.strip() not in _ua:
-            _ua = _ua + _tag
+        if "YWH- tester" not in _ua:
+            _ua = _ua + " YWH- tester "
         hdrs["User-Agent"] = _ua
 
         try:
