@@ -6,7 +6,15 @@
 set -euo pipefail
 
 UA="${BH_UA:-bughunter-lite/0.2 (+authorized-testing)}"
-case "$UA" in *"YWH- tester"*) ;; *) UA="$UA YWH- tester " ;; esac
+# Per-engagement program UA tag (BH_UA_TAG); appended once if set, else none.
+_uatag="${BH_UA_TAG:-}"
+if [ -n "$_uatag" ]; then
+  _needle="$(printf '%s' "$_uatag" | awk '{$1=$1};1')"
+  printf '%s' "$UA" | grep -qF -- "$_needle" || UA="$UA$_uatag"
+fi
+# Per-minute request cap for target-touching tools (BH_RATE_MIN; default 120).
+RLM="${BH_RATE_MIN:-0}"; case "$RLM" in ''|*[!0-9]*) RLM=0 ;; esac
+[ "$RLM" -gt 0 ] || RLM=120
 
 if [ "$#" -ne 2 ]; then
   echo "usage: $0 <domain> <outdir>" >&2
@@ -50,8 +58,8 @@ fi
 # set -o pipefail, whereas feeding a file with -list is deterministic.
 { cat "$OUT/subs.txt" 2>/dev/null || true; echo "$DOMAIN"; } | sort -u > "$OUT/candidates.txt"
 if have httpx; then
-  # Compliance: -rlm 80 caps requests/MINUTE; route target traffic via Burp.
-  httpx -list "$OUT/candidates.txt" -silent -json -sc -title -td -ip -cdn -rlm 80 \
+  # Compliance: -rlm $RLM (from BH_RATE_MIN) caps requests/MINUTE; route via proxy if set.
+  httpx -list "$OUT/candidates.txt" -silent -json -sc -title -td -ip -cdn -rlm "$RLM" \
     ${BH_PROXY:+-proxy "$BH_PROXY"} -H "User-Agent: $UA" -o "$OUT/live.jsonl" || true
   if have jq; then
     jq -r '.url' "$OUT/live.jsonl" 2>/dev/null | sort -u > "$OUT/live.txt" || true
@@ -88,8 +96,8 @@ else
 fi
 
 if have katana; then
-  # Compliance: -rlm 80 caps requests/MINUTE; route target traffic via Burp.
-  katana -list "$OUT/live.txt" -jc -kf all -d 3 -c 5 -rlm 80 -silent \
+  # Compliance: -rlm $RLM (from BH_RATE_MIN) caps requests/MINUTE; route via proxy if set.
+  katana -list "$OUT/live.txt" -jc -kf all -d 3 -c 5 -rlm "$RLM" -silent \
     ${BH_PROXY:+-proxy "$BH_PROXY"} -H "User-Agent: $UA" \
     | append_to "$OUT/urls.txt" || true
 else
